@@ -30,7 +30,7 @@ export default async function AdminDashboard() {
   const prevStart = new Date(periodStart.getTime() - 30 * DAY);
   const notCancelled = { status: { not: "CANCELLED" } };
 
-  const [period, previous, recentOrders, statusGroups, customers, newCustomers, products, lowStock, enquiries] =
+  const [period, previous, recentOrders, statusGroups, customers, newCustomers, products, lowStock, enquiries, comments] =
     await Promise.all([
       db.order.findMany({
         where: { ...notCancelled, createdAt: { gte: periodStart } },
@@ -57,6 +57,12 @@ export default async function AdminDashboard() {
         select: { id: true, name: true, stock: true, images: true },
       }),
       db.enquiry.findMany({ where: { status: "NEW" }, orderBy: { createdAt: "desc" }, take: 3 }),
+      db.productComment.findMany({
+        where: { reply: null, hidden: false },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+        include: { user: { select: { name: true } }, product: { select: { name: true } } },
+      }),
     ]);
 
   const revenue = period.reduce((s, o) => s + o.total, 0);
@@ -246,6 +252,32 @@ export default async function AdminDashboard() {
                         {p.stock === 0 ? "Out" : `${p.stock} left`}
                       </span>
                     </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Comments awaiting a reply */}
+          <section className="card p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="font-medium">Unanswered comments</h2>
+              <Link href="/admin/comments" className="text-sm text-muted hover:text-ink">
+                Reply
+              </Link>
+            </div>
+            {comments.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No questions waiting.</p>
+            ) : (
+              <ul className="mt-4 space-y-4">
+                {comments.map((c) => (
+                  <li key={c.id} className="text-sm">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="truncate font-medium">{c.user.name}</p>
+                      <p className="shrink-0 text-xs text-muted">{formatDate(c.createdAt)}</p>
+                    </div>
+                    <p className="truncate text-xs text-wood">{c.product.name}</p>
+                    <p className="mt-1 line-clamp-2 text-muted">{c.body}</p>
                   </li>
                 ))}
               </ul>

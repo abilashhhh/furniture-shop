@@ -7,9 +7,11 @@ import { Minus, Plus, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { useCart, type CartItem } from "@/components/cart-provider";
 import { MobileActionBar, useInView } from "@/components/mobile-action-bar";
+import { useI18n } from "@/i18n/client";
 import { formatPrice } from "@/lib/utils";
 
 export function AddToCart({ item, children }: { item: Omit<CartItem, "quantity">; children?: React.ReactNode }) {
+  const { t } = useI18n();
   const { add } = useCart();
   const router = useRouter();
   const [qty, setQty] = useState(1);
@@ -20,8 +22,8 @@ export function AddToCart({ item, children }: { item: Omit<CartItem, "quantity">
 
   function addToCart() {
     add(item, qty);
-    toast.success(`${item.name} added to cart`, {
-      action: { label: "View cart", onClick: () => router.push("/cart") },
+    toast.success(t("product.addedToCart", { name: item.name }), {
+      action: { label: t("product.viewCart"), onClick: () => router.push("/cart") },
     });
   }
 
@@ -29,14 +31,13 @@ export function AddToCart({ item, children }: { item: Omit<CartItem, "quantity">
     return (
       <div className="space-y-3">
         <button className="btn btn-primary btn-lg w-full" disabled>
-          Sold out
+          {t("product.soldOut")}
         </button>
         <p className="text-sm text-muted">
-          This piece is being made again.{" "}
+          {t("product.soldOutNote")}{" "}
           <a href="/contact" className="text-ink underline underline-offset-4">
-            Ask us about availability
+            {t("product.askAvailability")}
           </a>
-          .
         </p>
       </div>
     );
@@ -47,7 +48,7 @@ export function AddToCart({ item, children }: { item: Omit<CartItem, "quantity">
       <div className="flex gap-3">
         <QuantityStepper value={qty} max={maxQty} onChange={setQty} />
         <button className="btn btn-primary btn-lg flex-1" onClick={addToCart}>
-          <ShoppingBag className="size-[18px]" /> Add to cart
+          <ShoppingBag className="size-[18px]" /> {t("product.addToCart")}
         </button>
       </div>
       <div className="flex gap-3">
@@ -58,7 +59,7 @@ export function AddToCart({ item, children }: { item: Omit<CartItem, "quantity">
             router.push("/checkout");
           }}
         >
-          Buy now
+          {t("product.buyNow")}
         </button>
         {children}
       </div>
@@ -75,7 +76,7 @@ export function AddToCart({ item, children }: { item: Omit<CartItem, "quantity">
           <p className="text-sm text-muted">{formatPrice(item.price)}</p>
         </div>
         <button className="btn btn-primary shrink-0" onClick={addToCart} tabIndex={buttonsVisible ? -1 : 0}>
-          <ShoppingBag className="size-4" /> Add
+          <ShoppingBag className="size-4" /> {t("product.add")}
         </button>
       </MobileActionBar>
     </div>
@@ -93,6 +94,7 @@ export function QuantityStepper({
   onChange: (v: number) => void;
   size?: "sm" | "lg";
 }) {
+  const { t } = useI18n();
   const h = size === "lg" ? "h-12" : "h-9";
   return (
     <div className={`inline-flex ${h} items-center rounded-full border border-line bg-white`}>
@@ -100,7 +102,7 @@ export function QuantityStepper({
         className={`grid ${h} w-10 place-items-center rounded-l-full text-ink-soft hover:text-ink disabled:opacity-30`}
         onClick={() => onChange(Math.max(1, value - 1))}
         disabled={value <= 1}
-        aria-label="Decrease quantity"
+        aria-label={t("product.decrease")}
       >
         <Minus className="size-4" />
       </button>
@@ -111,7 +113,7 @@ export function QuantityStepper({
         className={`grid ${h} w-10 place-items-center rounded-r-full text-ink-soft hover:text-ink disabled:opacity-30`}
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={value >= max}
-        aria-label="Increase quantity"
+        aria-label={t("product.increase")}
       >
         <Plus className="size-4" />
       </button>

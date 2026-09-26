@@ -20,6 +20,7 @@ model User {
   createdAt DateTime       @default(now())
   orders    Order[]
   wishlist  WishlistItem[]
+  comments  ProductComment[]
 }
 
 model Category {
@@ -46,6 +47,7 @@ model Product {
   dimensions   String?
   warranty     String?
   images       String         @default("[]") // JSON array of image URLs, first is the cover
+  modelUrl     String? // optional .glb 3D model shown in the "View in 3D" viewer
   featured     Boolean        @default(false)
   active       Boolean        @default(true)
   categoryId   Int
@@ -54,6 +56,7 @@ model Product {
   updatedAt    DateTime       @updatedAt
   orderItems   OrderItem[]
   wishlistedBy WishlistItem[]
+  comments     ProductComment[]
 
   @@index([categoryId])
 }
@@ -104,6 +107,23 @@ model WishlistItem {
   createdAt DateTime @default(now())
 
   @@id([userId, productId])
+}
+
+// A customer's comment or question on a product, with an optional reply from the shop.
+model ProductComment {
+  id        Int       @id @default(autoincrement())
+  productId Int
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  hidden    Boolean   @default(false) // hidden by an admin: not shown in the store
+  reply     String?
+  repliedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([productId, createdAt])
+  @@index([userId])
 }
 
 model Enquiry {

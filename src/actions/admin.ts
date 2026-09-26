@@ -49,6 +49,12 @@ const productSchema = z
       .string()
       .transform((v) => parseImages(v))
       .pipe(z.array(imageUrl).max(10, "Up to 10 images")),
+    modelUrl: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => v || null)
+      .refine((v) => v === null || /^\/(models|uploads)\/[\w.-]+\.glb$/.test(v), "Upload a .glb file"),
     featured: z.boolean(),
     active: z.boolean(),
   })

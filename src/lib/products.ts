@@ -11,6 +11,7 @@ export const cardSelect = {
   stock: true,
   material: true,
   images: true,
+  modelUrl: true,
   category: { select: { name: true, slug: true } },
 } satisfies Prisma.ProductSelect;
 

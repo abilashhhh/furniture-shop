@@ -10,7 +10,7 @@ import { Field } from "@/components/ui/field";
 import { MATERIALS } from "@/lib/config";
 import { cn, slugify } from "@/lib/utils";
 import { MobileActionBar } from "@/components/mobile-action-bar";
-import { ImageUploader } from "./image-uploader";
+import { ImageUploader, ModelUploader } from "./image-uploader";
 
 export type ProductFormValues = {
   id?: number;
@@ -26,6 +26,7 @@ export type ProductFormValues = {
   comparePrice: number | "";
   stock: number | "";
   images: string[];
+  modelUrl: string | null;
   featured: boolean;
   active: boolean;
 };
@@ -106,6 +107,11 @@ export function ProductForm({
         <Section title="Images">
           <ImageUploader name="images" initial={product.images} />
           {e?.images && <p className="field-error">{e.images}</p>}
+        </Section>
+
+        <Section title="3D model">
+          <ModelUploader name="modelUrl" initial={product.modelUrl} />
+          {e?.modelUrl && <p className="field-error">{e.modelUrl}</p>}
         </Section>
 
         <Section title="Materials & size">

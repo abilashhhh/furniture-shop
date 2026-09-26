@@ -2,7 +2,7 @@
 
 An online store and admin panel for Meachery Furnitures, a shop selling solid wood furniture. Customers browse and order furniture. The shop team manages products, orders and enquiries from `/admin`.
 
-Built with Next.js 15 (App Router), React 19, Tailwind CSS 4, Prisma and SQLite.
+Built with Next.js 15 (App Router), React 19, Tailwind CSS 4, Prisma, SQLite and three.js (via React Three Fiber).
 
 ## Quick start
 
@@ -24,6 +24,9 @@ Change the admin password before going live. Sign in, open **My account → Chan
 ## What's included
 
 **Storefront**
+- Four languages: English, Malayalam (മലയാളം), Tamil (தமிழ்) and Hindi (हिन्दी). Customers switch from the header, the phone menu or the footer, and the choice is remembered. First-time visitors get their browser's language if it's one of these.
+- Interactive 3D: a furniture showcase on the home page (drag to rotate, try different wood finishes), a 3D "know your wood" sample explorer, and a **View in 3D** viewer on products that have a 3D model
+- Product comments: signed-in customers ask questions on any product, and the shop's replies appear underneath. Customers also see their comments and replies in **My account**.
 - Home page with categories, featured pieces, a wood guide and a custom-order section
 - Shop with search, category, wood, price and stock filters, sorting and pagination
 - Product pages with an image gallery, specs, stock status and related pieces
@@ -34,10 +37,25 @@ Change the admin password before going live. Sign in, open **My account → Chan
 **Admin (`/admin`)**
 - Dashboard: revenue, orders, customers, low stock, a 14-day revenue chart and the order pipeline
 - Orders: filter by status, search, see each order's details, move it Pending → Confirmed → Out for delivery → Delivered, or cancel it (cancelling puts the stock back)
-- Products: create, edit, hide, feature and delete products, with image upload and reordering
+- Products: create, edit, hide, feature and delete products, with image upload and reordering. Each product can also have an optional 3D model (`.glb`).
+- Comments: reply to customer questions (Needs reply, Replied and Hidden tabs), edit replies, hide comments from the store, or delete them. The sidebar shows how many are waiting.
 - Categories: create, edit and delete categories, each with a cover image
 - Customers: see what each customer has spent and grant or revoke admin access
 - Enquiries: read messages from the contact form, reply and mark them resolved
+
+## Languages
+
+- The translations live in `src/i18n/dictionaries/` (`en.ts`, `ml.ts`, `ta.ts`, `hi.ts`). TypeScript won't build if a language is missing a string.
+- The Malayalam, Tamil and Hindi text was written by an AI. **Have a native speaker review it before launch.**
+- Product names, descriptions, finishes and dimensions are shown as entered in the admin panel, so they stay in English unless you type them in another language. Built-in category names and order statuses are translated.
+- The admin panel is English-only.
+
+## 3D models
+
+- To add one, open a product in the admin panel, go to **3D model**, and upload a `.glb` file (up to 25 MB). A **View in 3D** button then appears on that product's page, and featured products with models appear in the home page showcase.
+- Keep models small (1–3 MB) for phones. [glTF-Transform](https://gltf-transform.dev) can shrink them: `npx @gltf-transform/cli optimize in.glb out.glb --texture-compress webp --texture-size 1024`.
+- The finish switcher on the home page only recolours models listed in `WOOD_ONLY_MODELS` in `src/lib/config.ts`. Pieces with fabric or leather keep their original colours.
+- The six demo models and the wood textures are free CC0 assets from [Poly Haven](https://polyhaven.com). Their product photos were rendered from the same models.
 
 ## Customising
 
@@ -57,9 +75,12 @@ src/app/admin/     admin panel
 src/app/api/upload image upload endpoint (admins only)
 src/app/uploads/   serves uploaded images
 src/components/    UI components (store/, admin/, ui/)
+src/components/three/  3D scenes (lazy-loaded): hero showcase, wood explorer, product viewer
+src/i18n/          language config, dictionaries and translation helpers
 src/lib/           config, auth/session, db client, helpers
 src/middleware.ts  route protection for /admin, /account, /checkout and /wishlist
-uploads/           images uploaded from the admin panel (not in git)
+public/models/     3D models (.glb) for the demo products
+uploads/           images and 3D models uploaded from the admin panel (not in git)
 ```
 
 ## Security notes

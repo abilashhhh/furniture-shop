@@ -10,6 +10,16 @@ export const SHOP = {
   hours: "Mon – Sat · 9:30 am – 7:30 pm",
 };
 
+// 3D models made entirely of wood, so the home page can recolour them with different finishes.
+// Models with fabric or leather (and any new uploads) keep their original colours.
+export const WOOD_ONLY_MODELS = new Set([
+  "/models/rockingchair.glb",
+  "/models/chinese-armchair.glb",
+  "/models/round-wooden-table.glb",
+  "/models/vintage-cabinet.glb",
+  "/models/modern-wooden-cabinet.glb",
+]);
+
 export const FREE_SHIPPING_THRESHOLD = 25000;
 export const SHIPPING_FEE = 1500;
 

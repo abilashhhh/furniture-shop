@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { modelledProducts, sampleComments } from "./demo-3d";
 
 const db = new PrismaClient();
 
@@ -15,7 +16,7 @@ const categories = [
   { name: "Storage", slug: "storage", image: P("storage-library"), description: "Wardrobes, shelves, sideboards and cabinets." },
 ];
 
-type SeedProduct = {
+export type SeedProduct = {
   name: string;
   category: string;
   price: number;
@@ -26,6 +27,7 @@ type SeedProduct = {
   dimensions?: string;
   warranty?: string;
   images: string[];
+  modelUrl?: string;
   featured?: boolean;
   description: string;
 };
@@ -542,6 +544,7 @@ function daysAgo(days: number, hour = 11) {
 
 async function main() {
   console.log("Clearing existing data…");
+  await db.productComment.deleteMany();
   await db.orderItem.deleteMany();
   await db.order.deleteMany();
   await db.wishlistItem.deleteMany();
@@ -578,7 +581,7 @@ async function main() {
   }
 
   const created = [];
-  for (const [i, p] of products.entries()) {
+  for (const [i, p] of [...products, ...modelledProducts].entries()) {
     const { category, images, ...rest } = p;
     created.push(
       await db.product.create({
@@ -679,6 +682,21 @@ async function main() {
   const wishlistFor = customers[0];
   for (const slug of ["regal-tufted-king-bed", "verdant-6-seater-dining-set", "marigold-armchair"]) {
     await db.wishlistItem.create({ data: { userId: wishlistFor.id, productId: bySlug[slug].id } });
+  }
+
+  console.log("Adding sample comments…");
+  for (const [who, slug, days, body, reply] of sampleComments) {
+    const product = bySlug[slug];
+    if (!product) continue;
+    await db.productComment.create({
+      data: {
+        productId: product.id,
+        userId: customers[who].id,
+        body,
+        createdAt: daysAgo(days, 10),
+        ...(reply && { reply, repliedAt: daysAgo(Math.max(days - 1, 0), 16) }),
+      },
+    });
   }
 
   console.log(`Done. Admin: ${admin.email} / admin123 · Customer: customer@example.com / customer123`);

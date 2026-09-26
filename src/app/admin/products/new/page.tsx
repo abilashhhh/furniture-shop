@@ -29,6 +29,7 @@ export default async function NewProductPage() {
           comparePrice: "",
           stock: 1,
           images: [],
+          modelUrl: null,
           featured: false,
           active: true,
         }}

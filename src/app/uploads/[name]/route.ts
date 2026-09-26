@@ -8,11 +8,12 @@ const TYPES: Record<string, string> = {
   png: "image/png",
   webp: "image/webp",
   avif: "image/avif",
+  glb: "model/gltf-binary",
 };
 
 export async function GET(_: Request, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
-  const match = /^[a-f0-9-]{36}\.(jpg|png|webp|avif)$/.exec(name);
+  const match = /^[a-f0-9-]{36}\.(jpg|png|webp|avif|glb)$/.exec(name);
   if (!match) return new Response("Not found", { status: 404 });
 
   try {

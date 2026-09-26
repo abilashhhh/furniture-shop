@@ -3,21 +3,28 @@ import { ORDER_STATUS_LABEL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED"] as const;
-const HINTS: Record<(typeof STEPS)[number], string> = {
-  PENDING: "Order received",
-  CONFIRMED: "Being prepared",
-  SHIPPED: "On its way to you",
-  DELIVERED: "Enjoy your furniture",
+type Step = (typeof STEPS)[number];
+
+const ENGLISH = {
+  labels: ORDER_STATUS_LABEL as Record<Step, string>,
+  hints: {
+    PENDING: "Order received",
+    CONFIRMED: "Being prepared",
+    SHIPPED: "On its way to you",
+    DELIVERED: "Enjoy your furniture",
+  } as Record<Step, string>,
+  cancelled: "This order was cancelled. Any items have been returned to stock.",
 };
 
-export function OrderTimeline({ status }: { status: string }) {
+/** Pass `text` to show translated labels; the admin panel uses the English defaults. */
+export function OrderTimeline({ status, text = ENGLISH }: { status: string; text?: typeof ENGLISH }) {
   if (status === "CANCELLED") {
     return (
       <div className="flex items-center gap-3 text-sm text-ink-soft">
         <span className="grid size-8 place-items-center rounded-full bg-stone-200 text-stone-600">
           <X className="size-4" />
         </span>
-        This order was cancelled. Any items have been returned to stock.
+        {text.cancelled}
       </div>
     );
   }
@@ -46,9 +53,9 @@ export function OrderTimeline({ status }: { status: string }) {
               {done ? <Check className="size-4" /> : i + 1}
             </span>
             <span className={cn("mt-3 text-xs font-medium sm:text-sm", done ? "text-ink" : "text-muted")}>
-              {ORDER_STATUS_LABEL[step]}
+              {text.labels[step]}
             </span>
-            <span className="mt-0.5 hidden text-xs text-muted sm:block">{HINTS[step]}</span>
+            <span className="mt-0.5 hidden text-xs text-muted sm:block">{text.hints[step]}</span>
           </li>
         );
       })}

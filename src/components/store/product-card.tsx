@@ -1,11 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Rotate3d } from "lucide-react";
+import { getI18n } from "@/i18n/server";
+import { categoryName } from "@/i18n/translate";
 import type { CardProduct } from "@/lib/products";
 import { cn, discountPercent, formatPrice } from "@/lib/utils";
 import { QuickAdd } from "./quick-add";
 import { WishlistButton } from "./wishlist-button";
 
-export function ProductCard({
+export async function ProductCard({
   product,
   wishlisted = false,
   priority = false,
@@ -14,6 +17,7 @@ export function ProductCard({
   wishlisted?: boolean;
   priority?: boolean;
 }) {
+  const { t, dict } = await getI18n();
   const [cover, hover] = product.images;
   const off = discountPercent(product.price, product.comparePrice);
   const soldOut = product.stock <= 0;
@@ -49,12 +53,20 @@ export function ProductCard({
 
         <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5">
           {soldOut ? (
-            <Badge className="bg-ink text-cream">Sold out</Badge>
+            <Badge className="bg-ink text-cream">{t("product.soldOut")}</Badge>
           ) : off > 0 ? (
             <Badge className="bg-wood text-white">−{off}%</Badge>
           ) : null}
-          {!soldOut && product.stock <= 3 && <Badge className="bg-white/90 text-ink">Only {product.stock} left</Badge>}
+          {!soldOut && product.stock <= 3 && (
+            <Badge className="bg-white/90 text-ink">{t("product.onlyLeft", { count: product.stock })}</Badge>
+          )}
         </div>
+
+        {product.modelUrl && (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] font-semibold text-cream backdrop-blur transition group-hover:opacity-0 md:group-hover:translate-y-1">
+            <Rotate3d className="size-3.5" /> {t("three.badge3d")}
+          </span>
+        )}
 
         <WishlistButton productId={product.id} initial={wishlisted} className="absolute top-3 right-3" />
 
@@ -76,7 +88,7 @@ export function ProductCard({
 
       <div className="mt-3.5 px-0.5">
         <p className="text-[12px] tracking-wide text-muted">
-          {product.category.name} · {product.material}
+          {categoryName(dict, product.category.slug, product.category.name)} · {product.material}
         </p>
         <h3 className="mt-1 text-[15px] leading-snug font-medium text-ink decoration-wood-light underline-offset-4 group-hover:underline">
           {product.name}

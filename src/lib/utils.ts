@@ -10,8 +10,8 @@ export function formatPrice(value: number) {
   return inr.format(value);
 }
 
-export function formatDate(date: Date | string, withTime = false) {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatDate(date: Date | string, withTime = false, locale = "en-IN") {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -54,4 +54,9 @@ export function safeRedirect(value: unknown, fallback: string) {
     return fallback;
   }
   return value;
+}
+
+/** Malayalam and Tamil words run long, so very large display headings step down a size. */
+export function displayType(locale: string, latin: string, long: string) {
+  return locale === "ml" || locale === "ta" ? long : latin;
 }

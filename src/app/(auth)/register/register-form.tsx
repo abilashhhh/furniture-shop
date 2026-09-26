@@ -5,20 +5,22 @@ import { register } from "@/actions/auth";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { useI18n } from "@/i18n/client";
 
 export function RegisterForm({ next }: { next?: string }) {
+  const { t } = useI18n();
   const [state, action] = useActionState(register, null);
   const v = state?.values;
   const e = state?.fieldErrors;
   return (
     <form action={action} className="space-y-4" noValidate>
       {next && <input type="hidden" name="next" value={next} />}
-      <Field label="Full name" name="name" autoComplete="name" defaultValue={v?.name} error={e?.name} autoFocus />
-      <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={v?.email} error={e?.email} />
+      <Field label={t("auth.fullName")} name="name" autoComplete="name" defaultValue={v?.name} error={e?.name} autoFocus />
+      <Field label={t("auth.email")} name="email" type="email" autoComplete="email" defaultValue={v?.email} error={e?.email} />
       <Field
         label={
           <>
-            Phone <span className="font-normal text-muted">(optional)</span>
+            {t("auth.phone")} <span className="font-normal text-muted">{t("common.optional")}</span>
           </>
         }
         name="phone"
@@ -28,16 +30,16 @@ export function RegisterForm({ next }: { next?: string }) {
         error={e?.phone}
       />
       <Field
-        label="Password"
+        label={t("auth.password")}
         name="password"
         type="password"
         autoComplete="new-password"
         error={e?.password}
-        hint="At least 8 characters"
+        hint={t("auth.passwordHint")}
       />
       <FormAlert state={state} />
-      <SubmitButton className="btn-lg w-full" pendingText="Creating account…">
-        Create account
+      <SubmitButton className="btn-lg w-full" pendingText={t("auth.creating")}>
+        {t("common.createAccount")}
       </SubmitButton>
     </form>
   );

@@ -11,8 +11,9 @@ const styles: Record<string, string> = {
   RESOLVED: "bg-emerald-50 text-emerald-800 ring-emerald-200",
 };
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
-  const label = ORDER_STATUS_LABEL[status as OrderStatus] ?? status.charAt(0) + status.slice(1).toLowerCase();
+/** `label` overrides the English default (the store passes a translated one). */
+export function StatusBadge({ status, label: override, className }: { status: string; label?: string; className?: string }) {
+  const label = override ?? ORDER_STATUS_LABEL[status as OrderStatus] ?? status.charAt(0) + status.slice(1).toLowerCase();
   return (
     <span
       className={cn(

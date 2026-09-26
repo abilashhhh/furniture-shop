@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { ArrowLeft, ArrowRight, SearchX } from "lucide-react";
 import { ProductCard } from "@/components/store/product-card";
 import { ActiveFilterChips, FilterPanel, MobileFilters, SortSelect, type ShopParams } from "@/components/store/shop-filters";
+import { getI18n } from "@/i18n/server";
+import { categoryDescription, categoryName } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { cardSelect, getWishlistIds, toCard } from "@/lib/products";
@@ -22,8 +24,9 @@ function pick(sp: Record<string, string | string[] | undefined>, key: string) {
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const sp = await searchParams;
   const slug = pick(sp, "category");
+  const { t, dict } = await getI18n();
   const category = slug ? await db.category.findUnique({ where: { slug }, select: { name: true } }) : null;
-  return { title: category?.name ?? "Shop all furniture" };
+  return { title: category && slug ? categoryName(dict, slug, category.name) : t("shop.metaTitle") };
 }
 
 export default async function ShopPage({ searchParams }: { searchParams: SearchParams }) {
@@ -66,7 +69,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           ? [{ createdAt: "desc" }]
           : [{ featured: "desc" }, { createdAt: "desc" }];
 
-  const user = await getCurrentUser();
+  const [user, { t, dict }] = await Promise.all([getCurrentUser(), getI18n()]);
   const [products, total, categories, materialGroups, wishlist] = await Promise.all([
     db.product.findMany({ where, orderBy, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, select: cardSelect }),
     db.product.count({ where }),
@@ -78,7 +81,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
     getWishlistIds(user?.id),
   ]);
 
-  const categoryList = categories.map((c) => ({ name: c.name, slug: c.slug, count: c._count.products }));
+  const categoryList = categories.map((c) => ({ name: categoryName(dict, c.slug, c.name), slug: c.slug, count: c._count.products }));
   const materials = materialGroups.map((m) => ({ name: m.material, count: m._count }));
   const current = categories.find((c) => c.slug === params.category);
   const pages = Math.ceil(total / PAGE_SIZE);
@@ -95,19 +98,23 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
   return (
     <div className="container-x pt-8 lg:pt-12">
       <div className="max-w-2xl">
-        <p className="eyebrow">{current ? "Collection" : "The shop"}</p>
+        <p className="eyebrow">{current ? t("shop.eyebrowCollection") : t("shop.eyebrowShop")}</p>
         <h1 className="heading mt-3 text-4xl sm:text-5xl lg:text-6xl">
-          {params.q ? <>Results for “{params.q}”</> : current ? current.name : "All furniture"}
+          {params.q
+            ? t("shop.resultsFor", { query: params.q })
+            : current
+              ? categoryName(dict, current.slug, current.name)
+              : t("shop.allFurniture")}
         </h1>
         <p className="mt-3 text-muted">
-          {current?.description ?? "Solid wood pieces for every room — crafted by hand and made to last."}
+          {(current && categoryDescription(dict, current.slug, current.description)) ?? t("shop.intro")}
         </p>
       </div>
 
       {/* Category pills */}
       <div className="no-scrollbar -mx-4 mt-8 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:hidden">
         <CategoryPill href="/shop" active={!params.category}>
-          All
+          {t("shop.all")}
         </CategoryPill>
         {categoryList.map((c) => (
           <CategoryPill key={c.slug} href={`/shop?category=${c.slug}`} active={params.category === c.slug}>
@@ -127,17 +134,13 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
             <div className="flex shrink-0 items-center gap-3">
               <MobileFilters params={params} categories={categoryList} materials={materials} activeCount={activeCount} />
-              <p className="hidden text-sm text-muted sm:block">
-                {total} {total === 1 ? "piece" : "pieces"}
-              </p>
+              <p className="hidden text-sm text-muted sm:block">{t("common.pieces", { count: total })}</p>
             </div>
             <SortSelect params={params} />
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-            <p className="text-sm text-muted sm:hidden">
-              {total} {total === 1 ? "piece" : "pieces"}
-            </p>
+            <p className="text-sm text-muted sm:hidden">{t("common.pieces", { count: total })}</p>
             <ActiveFilterChips params={params} categories={categoryList} />
           </div>
 
@@ -146,16 +149,14 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
               <span className="grid size-14 place-items-center rounded-full bg-sand text-muted">
                 <SearchX className="size-6" />
               </span>
-              <h2 className="heading mt-5 text-2xl">Nothing matches just yet</h2>
-              <p className="mt-2 max-w-sm text-sm text-muted">
-                Try removing a filter — or tell us what you&apos;re looking for and we can make it to order.
-              </p>
-              <div className="mt-6 flex gap-3">
+              <h2 className="heading mt-5 text-2xl">{t("shop.emptyTitle")}</h2>
+              <p className="mt-2 max-w-sm text-sm text-muted">{t("shop.emptyText")}</p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Link href="/shop" className="btn btn-outline">
-                  Clear filters
+                  {t("shop.clearFilters")}
                 </Link>
                 <Link href="/contact" className="btn btn-primary">
-                  Request custom piece
+                  {t("shop.requestCustom")}
                 </Link>
               </div>
             </div>
@@ -168,8 +169,8 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           )}
 
           {pages > 1 && (
-            <nav className="mt-14 flex items-center justify-center gap-2" aria-label="Pagination">
-              <PageLink href={pageHref(page - 1)} disabled={page <= 1} label="Previous page">
+            <nav className="mt-14 flex items-center justify-center gap-2" aria-label={t("shop.pagination")}>
+              <PageLink href={pageHref(page - 1)} disabled={page <= 1} label={t("shop.prevPage")}>
                 <ArrowLeft className="size-4" />
               </PageLink>
               {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
@@ -185,7 +186,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
                   {n}
                 </Link>
               ))}
-              <PageLink href={pageHref(page + 1)} disabled={page >= pages} label="Next page">
+              <PageLink href={pageHref(page + 1)} disabled={page >= pages} label={t("shop.nextPage")}>
                 <ArrowRight className="size-4" />
               </PageLink>
             </nav>

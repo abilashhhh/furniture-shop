@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Heart, LayoutDashboard, LogOut, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { useCart } from "@/components/cart-provider";
+import { LanguageGrid, LanguageMenu } from "@/components/language-switcher";
 import { Logo } from "@/components/logo";
+import { useI18n } from "@/i18n/client";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/config";
 import { cn, formatPrice } from "@/lib/utils";
 
@@ -15,13 +17,8 @@ type HeaderProps = {
   categories: { name: string; slug: string }[];
 };
 
-const mainLinks = [
-  { href: "/shop", label: "Shop all" },
-  { href: "/contact", label: "Custom orders" },
-  { href: "/about", label: "Our story" },
-];
-
 export function Header({ user, categories }: HeaderProps) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const { count, ready } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -54,8 +51,8 @@ export function Header({ user, categories }: HeaderProps) {
     <>
       <div className="bg-ink text-cream">
         <p className="container-x py-2 text-center text-[12px] tracking-wide text-cream/80">
-          Free delivery on orders above {formatPrice(FREE_SHIPPING_THRESHOLD)}
-          <span className="hidden sm:inline"> · Custom sizes made to order</span>
+          {t("announcement.freeDelivery", { amount: formatPrice(FREE_SHIPPING_THRESHOLD) })}
+          <span className="hidden sm:inline"> · {t("announcement.customSizes")}</span>
         </p>
       </div>
 
@@ -66,15 +63,15 @@ export function Header({ user, categories }: HeaderProps) {
         )}
       >
         <div className="container-x flex h-16 items-center gap-2 lg:h-[72px]">
-          <button className="icon-btn -ml-2 lg:hidden" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+          <button className="icon-btn -ml-2 lg:hidden" aria-label={t("nav.openMenu")} onClick={() => setMenuOpen(true)}>
             <Menu className="size-5" />
           </button>
 
-          <Logo className="mr-6" />
+          <Logo className="mr-1 shrink-0 sm:mr-6" />
 
           <nav className="hidden flex-1 items-center gap-1 lg:flex" aria-label="Main">
             <NavLink href="/shop" active={pathname === "/shop"}>
-              Shop
+              {t("common.shop")}
             </NavLink>
             {navCategories.map((c) => (
               <NavLink key={c.slug} href={`/shop?category=${c.slug}`}>
@@ -82,22 +79,23 @@ export function Header({ user, categories }: HeaderProps) {
               </NavLink>
             ))}
             <NavLink href="/contact" active={pathname === "/contact"}>
-              Custom orders
+              {t("nav.customOrders")}
             </NavLink>
-            <NavLink href="/about" active={pathname === "/about"}>
-              Our story
+            <NavLink href="/about" active={pathname === "/about"} className="hidden xl:inline-flex">
+              {t("nav.ourStory")}
             </NavLink>
           </nav>
 
           <div className="ml-auto flex items-center gap-0.5">
-            <button className="icon-btn" aria-label="Search" onClick={() => setSearchOpen((v) => !v)}>
+            <LanguageMenu className="mr-1 hidden md:block" />
+            <button className="icon-btn" aria-label={t("common.search")} onClick={() => setSearchOpen((v) => !v)}>
               {searchOpen ? <X className="size-5" /> : <Search className="size-5" />}
             </button>
-            <Link href="/wishlist" className="icon-btn hidden sm:inline-flex" aria-label="Wishlist">
+            <Link href="/wishlist" className="icon-btn hidden sm:inline-flex" aria-label={t("common.wishlist")}>
               <Heart className="size-5" />
             </Link>
             <AccountMenu user={user} />
-            <Link href="/cart" className="icon-btn relative" aria-label={`Cart, ${count} items`}>
+            <Link href="/cart" className="icon-btn relative" aria-label={t("nav.cartLabel", { count })}>
               <ShoppingBag className="size-5" />
               {ready && count > 0 && (
                 <span
@@ -121,13 +119,24 @@ export function Header({ user, categories }: HeaderProps) {
   );
 }
 
-function NavLink({ href, active, children }: { href: string; active?: boolean; children: React.ReactNode }) {
+function NavLink({
+  href,
+  active,
+  className,
+  children,
+}: {
+  href: string;
+  active?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <Link
       href={href}
       className={cn(
-        "rounded-full px-3.5 py-2 text-[14px] transition-colors",
+        "rounded-full px-3 py-2 text-[14px] whitespace-nowrap transition-colors xl:px-3.5",
         active ? "bg-ink/[0.06] text-ink" : "text-ink-soft hover:bg-ink/[0.04] hover:text-ink",
+        className,
       )}
     >
       {children}
@@ -136,6 +145,7 @@ function NavLink({ href, active, children }: { href: string; active?: boolean; c
 }
 
 function SearchBar({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -160,11 +170,11 @@ function SearchBar({ onClose }: { onClose: () => void }) {
         <input
           ref={inputRef}
           type="search"
-          placeholder="Search beds, teak, dining sets…"
+          placeholder={t("nav.searchPlaceholder")}
           className="h-11 w-full bg-transparent font-serif text-xl outline-none placeholder:text-muted/60 sm:text-2xl"
         />
         <button type="submit" className="btn btn-primary btn-sm shrink-0">
-          Search
+          {t("common.search")}
         </button>
       </form>
     </div>
@@ -172,6 +182,7 @@ function SearchBar({ onClose }: { onClose: () => void }) {
 }
 
 function AccountMenu({ user }: { user: HeaderProps["user"] }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -186,7 +197,7 @@ function AccountMenu({ user }: { user: HeaderProps["user"] }) {
 
   if (!user) {
     return (
-      <Link href="/login" className="icon-btn" aria-label="Sign in">
+      <Link href="/login" className="icon-btn" aria-label={t("common.signIn")}>
         <User className="size-5" />
       </Link>
     );
@@ -196,7 +207,7 @@ function AccountMenu({ user }: { user: HeaderProps["user"] }) {
     <div className="relative" ref={ref}>
       <button
         className="icon-btn"
-        aria-label="Account menu"
+        aria-label={t("nav.accountMenu")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -207,22 +218,22 @@ function AccountMenu({ user }: { user: HeaderProps["user"] }) {
       {open && (
         <div className="absolute right-0 mt-2 w-56 origin-top-right animate-fade-in overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-xl shadow-ink/5">
           <p className="truncate px-3 pt-2 pb-2.5 text-[13px] text-muted">
-            Signed in as <span className="font-medium text-ink">{user.name}</span>
+            {t("nav.signedInAs")} <span className="font-medium text-ink">{user.name}</span>
           </p>
           {user.role === "ADMIN" && (
             <MenuItem href="/admin" icon={<LayoutDashboard className="size-4" />}>
-              Admin dashboard
+              {t("nav.adminDashboard")}
             </MenuItem>
           )}
           <MenuItem href="/account" icon={<User className="size-4" />}>
-            My account & orders
+            {t("nav.accountAndOrders")}
           </MenuItem>
           <MenuItem href="/wishlist" icon={<Heart className="size-4" />}>
-            Wishlist
+            {t("common.wishlist")}
           </MenuItem>
           <form action={logout}>
             <button className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-ink-soft hover:bg-cream">
-              <LogOut className="size-4" /> Sign out
+              <LogOut className="size-4" /> {t("common.signOut")}
             </button>
           </form>
         </div>
@@ -246,19 +257,25 @@ function MobileMenu({
   pathname,
   onClose,
 }: HeaderProps & { pathname: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const mainLinks = [
+    { href: "/shop", label: t("common.shopAll") },
+    { href: "/contact", label: t("nav.customOrders") },
+    { href: "/about", label: t("nav.ourStory") },
+  ];
   return (
-    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t("nav.menu")}>
       <div className="absolute inset-0 animate-fade-in bg-ink/40 backdrop-blur-sm" onClick={onClose} />
       <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-sm animate-slide-in flex-col bg-cream shadow-2xl">
         <div className="flex h-16 items-center justify-between border-b border-line px-4">
           <Logo />
-          <button className="icon-btn -mr-2" aria-label="Close menu" onClick={onClose}>
+          <button className="icon-btn -mr-2" aria-label={t("nav.closeMenu")} onClick={onClose}>
             <X className="size-5" />
           </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-4 py-6">
-          <p className="eyebrow mb-3">Shop by room</p>
+          <p className="eyebrow mb-3">{t("nav.shopByRoom")}</p>
           <ul className="space-y-0.5">
             {categories.map((c) => (
               <li key={c.slug}>
@@ -290,10 +307,12 @@ function MobileMenu({
             ))}
             <li>
               <Link href="/wishlist" className="block rounded-xl px-2 py-2.5 text-[15px] text-ink-soft hover:bg-sand">
-                Wishlist
+                {t("common.wishlist")}
               </Link>
             </li>
           </ul>
+
+          <LanguageGrid className="mt-6" />
         </nav>
 
         <div className="border-t border-line px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -301,20 +320,20 @@ function MobileMenu({
             <div className="flex flex-col gap-2">
               {user.role === "ADMIN" && (
                 <Link href="/admin" className="btn btn-primary w-full">
-                  <LayoutDashboard className="size-4" /> Admin dashboard
+                  <LayoutDashboard className="size-4" /> {t("nav.adminDashboard")}
                 </Link>
               )}
               <Link href="/account" className="btn btn-outline w-full">
-                My account
+                {t("common.myAccount")}
               </Link>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <Link href="/login" className="btn btn-outline">
-                Sign in
+                {t("common.signIn")}
               </Link>
               <Link href="/register" className="btn btn-primary">
-                Create account
+                {t("common.createAccount")}
               </Link>
             </div>
           )}

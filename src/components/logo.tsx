@@ -14,7 +14,7 @@ export function Logo({ className, href = "/", light = false }: { className?: str
       </span>
       <span className="flex flex-col leading-none">
         <span className={cn("font-serif text-[19px] tracking-tight", light ? "text-cream" : "text-ink")}>Meachery</span>
-        <span className={cn("mt-0.5 text-[9px] font-semibold tracking-[0.32em]", light ? "text-cream/60" : "text-muted")}>
+        <span lang="en" className={cn("keep-tracking mt-0.5 text-[9px] font-semibold tracking-[0.32em]", light ? "text-cream/60" : "text-muted")}>
           FURNITURES
         </span>
       </span>

@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Armchair, ExternalLink, Inbox, Layers, LayoutDashboard, LogOut, Menu, Receipt, Users, X } from "lucide-react";
+import { Armchair, ExternalLink, Inbox, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, Receipt, Users, X } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
-type Props = { user: { name: string; email: string }; counts: { pendingOrders: number; newEnquiries: number } };
+type Props = {
+  user: { name: string; email: string };
+  counts: { pendingOrders: number; newEnquiries: number; unansweredComments: number };
+};
 
 export function AdminSidebar({ user, counts }: Props) {
   const pathname = usePathname();
@@ -20,6 +23,7 @@ export function AdminSidebar({ user, counts }: Props) {
     { href: "/admin/orders", label: "Orders", icon: Receipt, badge: counts.pendingOrders },
     { href: "/admin/products", label: "Products", icon: Armchair },
     { href: "/admin/categories", label: "Categories", icon: Layers },
+    { href: "/admin/comments", label: "Comments", icon: MessagesSquare, badge: counts.unansweredComments },
     { href: "/admin/customers", label: "Customers", icon: Users },
     { href: "/admin/enquiries", label: "Enquiries", icon: Inbox, badge: counts.newEnquiries },
   ];

@@ -3,33 +3,38 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getI18n } from "@/i18n/server";
+import type { T } from "@/i18n/translate";
 import { createSession, destroySession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fieldErrors, formValues, type ActionState } from "@/lib/form";
 import { safeRedirect } from "@/lib/utils";
 
-const email = z.string().trim().toLowerCase().email("Enter a valid email address");
+const email = (t: T) => z.string().trim().toLowerCase().email(t("validation.email"));
 
-const loginSchema = z.object({
-  email,
-  password: z.string().min(1, "Enter your password"),
-});
+const loginSchema = (t: T) =>
+  z.object({
+    email: email(t),
+    password: z.string().min(1, t("validation.password")),
+  });
 
-const registerSchema = z.object({
-  name: z.string().trim().min(2, "Enter your full name").max(80),
-  email,
-  phone: z.string().trim().max(20).optional(),
-  password: z.string().min(8, "Use at least 8 characters").max(100),
-});
+const registerSchema = (t: T) =>
+  z.object({
+    name: z.string().trim().min(2, t("validation.fullName")).max(80),
+    email: email(t),
+    phone: z.string().trim().max(20).optional(),
+    password: z.string().min(8, t("validation.passwordLength")).max(100),
+  });
 
 export async function login(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { t } = await getI18n();
   const values = formValues(formData, ["email"]);
-  const parsed = loginSchema.safeParse(Object.fromEntries(formData));
+  const parsed = loginSchema(t).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
 
   const user = await db.user.findUnique({ where: { email: parsed.data.email } });
   if (!user || !(await bcrypt.compare(parsed.data.password, user.password))) {
-    return { error: "That email and password don't match our records.", values };
+    return { error: t("validation.badLogin"), values };
   }
 
   await createSession(user);
@@ -37,12 +42,13 @@ export async function login(_: ActionState, formData: FormData): Promise<ActionS
 }
 
 export async function register(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { t } = await getI18n();
   const values = formValues(formData, ["name", "email", "phone"]);
-  const parsed = registerSchema.safeParse(Object.fromEntries(formData));
+  const parsed = registerSchema(t).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
 
   const exists = await db.user.findUnique({ where: { email: parsed.data.email } });
-  if (exists) return { fieldErrors: { email: "An account with this email already exists." }, values };
+  if (exists) return { fieldErrors: { email: t("validation.emailTaken") }, values };
 
   const user = await db.user.create({
     data: {

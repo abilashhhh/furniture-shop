@@ -3,6 +3,8 @@
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getI18n } from "@/i18n/server";
+import type { T } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/auth";
 import { PAYMENT_METHODS, shippingFor } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -11,39 +13,40 @@ import { parseImages } from "@/lib/utils";
 
 // ---------- Checkout ----------
 
-const checkoutSchema = z.object({
-  items: z
-    .array(z.object({ productId: z.number().int().positive(), quantity: z.number().int().min(1).max(20) }))
-    .min(1, "Your cart is empty")
-    .max(50),
-  fullName: z.string().trim().min(2, "Enter the recipient's name").max(80),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^[+\d][\d\s-]{9,15}$/, "Enter a valid phone number"),
-  addressLine: z.string().trim().min(6, "Enter the full delivery address").max(300),
-  city: z.string().trim().min(2, "Enter your city").max(60),
-  state: z.string().trim().min(2, "Enter your state").max(60),
-  pincode: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, "PIN code should be 6 digits"),
-  notes: z.string().trim().max(500).optional(),
-  paymentMethod: z.enum(PAYMENT_METHODS.map((m) => m.value) as [string, ...string[]]),
-});
+const checkoutSchema = (t: T) =>
+  z.object({
+    items: z
+      .array(z.object({ productId: z.number().int().positive(), quantity: z.number().int().min(1).max(20) }))
+      .min(1, t("validation.cartEmpty"))
+      .max(50),
+    fullName: z.string().trim().min(2, t("validation.recipient")).max(80),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^[+\d][\d\s-]{9,15}$/, t("validation.phone")),
+    addressLine: z.string().trim().min(6, t("validation.address")).max(300),
+    city: z.string().trim().min(2, t("validation.city")).max(60),
+    state: z.string().trim().min(2, t("validation.state")).max(60),
+    pincode: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, t("validation.pincode")),
+    notes: z.string().trim().max(500).optional(),
+    paymentMethod: z.enum(PAYMENT_METHODS.map((m) => m.value) as [string, ...string[]]),
+  });
 
-export type CheckoutInput = z.input<typeof checkoutSchema>;
+export type CheckoutInput = z.input<ReturnType<typeof checkoutSchema>>;
 export type CheckoutResult = { ok: true; orderId: number } | { ok?: false; error: string; fieldErrors?: Record<string, string> };
 
 class CheckoutError extends Error {}
 
 export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "Please sign in to place your order." };
+  const [user, { t }] = await Promise.all([getCurrentUser(), getI18n()]);
+  if (!user) return { error: t("validation.signInToOrder") };
 
-  const parsed = checkoutSchema.safeParse(input);
+  const parsed = checkoutSchema(t).safeParse(input);
   if (!parsed.success) {
-    return { error: "Please check the highlighted details.", fieldErrors: fieldErrors(parsed.error) };
+    return { error: t("validation.checkFields"), fieldErrors: fieldErrors(parsed.error) };
   }
   const { items, paymentMethod, notes, ...address } = parsed.data;
 
@@ -56,7 +59,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
       const products = await tx.product.findMany({ where: { id: { in: [...quantities.keys()] }, active: true } });
       const lines = [...quantities].map(([productId, quantity]) => {
         const product = products.find((p) => p.id === productId);
-        if (!product) throw new CheckoutError("An item in your cart is no longer available. Please remove it and try again.");
+        if (!product) throw new CheckoutError(t("validation.itemUnavailable"));
         return { product, quantity };
       });
 
@@ -68,8 +71,8 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
         if (updated.count === 0) {
           throw new CheckoutError(
             product.stock > 0
-              ? `Only ${product.stock} of "${product.name}" left in stock. Please update your cart.`
-              : `"${product.name}" just sold out. Please remove it from your cart.`,
+              ? t("validation.onlyLeftInStock", { count: product.stock, name: product.name })
+              : t("validation.soldOutJust", { name: product.name }),
           );
         }
       }
@@ -122,12 +125,12 @@ export async function getCartProducts(ids: number[]) {
 // ---------- Orders ----------
 
 export async function cancelOrder(orderId: number): Promise<ActionState> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "Please sign in again." };
+  const [user, { t }] = await Promise.all([getCurrentUser(), getI18n()]);
+  if (!user) return { error: t("validation.signInAgain") };
 
   const order = await db.order.findFirst({ where: { id: orderId, userId: user.id }, include: { items: true } });
-  if (!order) return { error: "Order not found." };
-  if (order.status !== "PENDING") return { error: "This order is already being processed. Please call us to make changes." };
+  if (!order) return { error: t("validation.orderNotFound") };
+  if (order.status !== "PENDING") return { error: t("validation.cannotCancel") };
 
   await db.$transaction([
     db.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } }),
@@ -137,7 +140,7 @@ export async function cancelOrder(orderId: number): Promise<ActionState> {
   ]);
   revalidatePath("/account", "layout");
   revalidatePath("/admin", "layout");
-  return { ok: true, message: "Your order has been cancelled." };
+  return { ok: true, message: t("validation.orderCancelled") };
 }
 
 // ---------- Wishlist ----------
@@ -161,61 +164,65 @@ export async function toggleWishlist(productId: number): Promise<{ wishlisted?: 
 
 // ---------- Enquiries ----------
 
-const enquirySchema = z.object({
-  name: z.string().trim().min(2, "Enter your name").max(80),
-  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
-  phone: z.string().trim().max(20).optional(),
-  topic: z.string().trim().min(1).max(40),
-  message: z.string().trim().min(10, "Tell us a little more (at least 10 characters)").max(2000),
-});
+const enquirySchema = (t: T) =>
+  z.object({
+    name: z.string().trim().min(2, t("validation.name")).max(80),
+    email: z.string().trim().toLowerCase().email(t("validation.email")),
+    phone: z.string().trim().max(20).optional(),
+    topic: z.string().trim().min(1).max(40),
+    message: z.string().trim().min(10, t("validation.messageShort")).max(2000),
+  });
 
 export async function submitEnquiry(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { t } = await getI18n();
   const values = formValues(formData, ["name", "email", "phone", "topic", "message"]);
-  const parsed = enquirySchema.safeParse(Object.fromEntries(formData));
+  const parsed = enquirySchema(t).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
 
   await db.enquiry.create({ data: { ...parsed.data, phone: parsed.data.phone || null } });
   revalidatePath("/admin", "layout");
-  return { ok: true, message: "Thank you! We'll get back to you within one working day." };
+  return { ok: true, message: t("validation.enquirySent") };
 }
 
 // ---------- Profile ----------
 
-const profileSchema = z.object({
-  name: z.string().trim().min(2, "Enter your name").max(80),
-  phone: z.string().trim().max(20).optional(),
-});
+const profileSchema = (t: T) =>
+  z.object({
+    name: z.string().trim().min(2, t("validation.name")).max(80),
+    phone: z.string().trim().max(20).optional(),
+  });
 
 export async function updateProfile(_: ActionState, formData: FormData): Promise<ActionState> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "Please sign in again." };
+  const [user, { t }] = await Promise.all([getCurrentUser(), getI18n()]);
+  if (!user) return { error: t("validation.signInAgain") };
   const values = formValues(formData, ["name", "phone"]);
-  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
+  const parsed = profileSchema(t).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
 
   await db.user.update({ where: { id: user.id }, data: { name: parsed.data.name, phone: parsed.data.phone || null } });
   revalidatePath("/", "layout");
-  return { ok: true, message: "Profile updated.", values };
+  return { ok: true, message: t("validation.profileUpdated"), values };
 }
 
-const passwordSchema = z
-  .object({
-    current: z.string().min(1, "Enter your current password"),
-    next: z.string().min(8, "Use at least 8 characters").max(100),
-    confirm: z.string(),
-  })
-  .refine((v) => v.next === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
+const passwordSchema = (t: T) =>
+  z
+    .object({
+      current: z.string().min(1, t("validation.currentPassword")),
+      next: z.string().min(8, t("validation.passwordLength")).max(100),
+      confirm: z.string(),
+    })
+    .refine((v) => v.next === v.confirm, { path: ["confirm"], message: t("validation.passwordsMismatch") });
 
 export async function changePassword(_: ActionState, formData: FormData): Promise<ActionState> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "Please sign in again." };
-  const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
+  const [user, { t }] = await Promise.all([getCurrentUser(), getI18n()]);
+  if (!user) return { error: t("validation.signInAgain") };
+  const parsed = passwordSchema(t).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
 
   const record = await db.user.findUnique({ where: { id: user.id } });
   if (!record || !(await bcrypt.compare(parsed.data.current, record.password))) {
-    return { fieldErrors: { current: "Current password is incorrect" } };
+    return { fieldErrors: { current: t("validation.currentWrong") } };
   }
   await db.user.update({ where: { id: user.id }, data: { password: await bcrypt.hash(parsed.data.next, 10) } });
-  return { ok: true, message: "Password changed." };
+  return { ok: true, message: t("validation.passwordChanged") };
 }

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ImagePlus, LoaderCircle, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, ExternalLink, ImagePlus, LoaderCircle, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -144,6 +144,63 @@ export function SingleImageUploader({ name, initial }: { name: string; initial: 
           try {
             const [url] = await upload(e.target.files);
             setImage(url);
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Upload failed");
+          } finally {
+            setBusy(false);
+            e.target.value = "";
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+/** Optional .glb 3D model for the product's "View in 3D" viewer. */
+export function ModelUploader({ name, initial }: { name: string; initial: string | null }) {
+  const [model, setModel] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div>
+      <input type="hidden" name={name} value={model ?? ""} />
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-cream/50 p-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-ink text-cream">
+          <Box className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{model ? model.split("/").pop() : "No 3D model"}</p>
+          <p className="text-xs text-muted">{model ? "Shown in the “View in 3D” viewer" : "Optional · .glb file up to 25 MB"}</p>
+        </div>
+        <div className="flex gap-1.5">
+          {model && (
+            <a href={model} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" title="Download model">
+              <ExternalLink className="size-4" />
+            </a>
+          )}
+          <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => inputRef.current?.click()}>
+            {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Upload className="size-4" />}
+            {model ? "Replace" : "Upload .glb"}
+          </button>
+          {model && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModel(null)}>
+              Remove
+            </button>
+          )}
+        </div>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".glb,model/gltf-binary"
+        className="hidden"
+        onChange={async (e) => {
+          if (!e.target.files?.length) return;
+          setBusy(true);
+          try {
+            const [url] = await upload(e.target.files);
+            setModel(url);
           } catch (err) {
             toast.error(err instanceof Error ? err.message : "Upload failed");
           } finally {

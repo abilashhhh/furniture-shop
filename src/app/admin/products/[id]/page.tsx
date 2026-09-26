@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, MessagesSquare } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { ProductForm } from "@/components/admin/product-form";
 import { db } from "@/lib/db";
@@ -10,10 +10,11 @@ export const metadata = { title: "Edit product" };
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [product, categories, sold] = await Promise.all([
+  const [product, categories, sold, commentCount] = await Promise.all([
     db.product.findUnique({ where: { id: Number(id) || 0 } }),
     db.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     db.orderItem.aggregate({ where: { productId: Number(id) || 0, order: { status: { not: "CANCELLED" } } }, _sum: { quantity: true } }),
+    db.productComment.count({ where: { productId: Number(id) || 0 } }),
   ]);
   if (!product) notFound();
 
@@ -26,9 +27,14 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         title={product.name}
         description={`${sold._sum.quantity ?? 0} sold all-time`}
         actions={
-          <Link href={`/product/${product.slug}`} target="_blank" className="btn btn-outline btn-sm">
-            <ExternalLink className="size-4" /> View in store
-          </Link>
+          <>
+            <Link href={`/admin/comments?view=all&product=${product.id}`} className="btn btn-outline btn-sm">
+              <MessagesSquare className="size-4" /> {commentCount} {commentCount === 1 ? "comment" : "comments"}
+            </Link>
+            <Link href={`/product/${product.slug}`} target="_blank" className="btn btn-outline btn-sm">
+              <ExternalLink className="size-4" /> View in store
+            </Link>
+          </>
         }
       />
       <ProductForm
@@ -47,6 +53,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           comparePrice: product.comparePrice ?? "",
           stock: product.stock,
           images: parseImages(product.images),
+          modelUrl: product.modelUrl,
           featured: product.featured,
           active: product.active,
         }}
