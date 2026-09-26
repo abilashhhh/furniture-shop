@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite has no enums, so roles and statuses are plain strings.
+// Allowed values live in src/lib/config.ts.
+
+model User {
+  id        Int            @id @default(autoincrement())
+  name      String
+  email     String         @unique
+  password  String
+  phone     String?
+  role      String         @default("CUSTOMER") // CUSTOMER | ADMIN
+  createdAt DateTime       @default(now())
+  orders    Order[]
+  wishlist  WishlistItem[]
+}
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String
+  slug        String    @unique
+  description String?
+  image       String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  products    Product[]
+}
+
+model Product {
+  id           Int            @id @default(autoincrement())
+  name         String
+  slug         String         @unique
+  description  String
+  price        Int // whole rupees
+  comparePrice Int?
+  stock        Int            @default(0)
+  material     String
+  finish       String?
+  dimensions   String?
+  warranty     String?
+  images       String         @default("[]") // JSON array of image URLs, first is the cover
+  featured     Boolean        @default(false)
+  active       Boolean        @default(true)
+  categoryId   Int
+  category     Category       @relation(fields: [categoryId], references: [id])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  orderItems   OrderItem[]
+  wishlistedBy WishlistItem[]
+
+  @@index([categoryId])
+}
+
+model Order {
+  id            Int         @id @default(autoincrement())
+  userId        Int
+  user          User        @relation(fields: [userId], references: [id])
+  status        String      @default("PENDING") // PENDING | CONFIRMED | SHIPPED | DELIVERED | CANCELLED
+  paymentMethod String      @default("COD")
+  subtotal      Int
+  shippingFee   Int
+  total         Int
+  fullName      String
+  phone         String
+  addressLine   String
+  city          String
+  state         String
+  pincode       String
+  notes         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  items         OrderItem[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Name, price and image are copied at purchase time so orders stay
+// accurate even if the product is later edited or deleted.
+model OrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name      String
+  image     String?
+  price     Int
+  quantity  Int
+}
+
+model WishlistItem {
+  userId    Int
+  productId Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, productId])
+}
+
+model Enquiry {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  phone     String?
+  topic     String   @default("General")
+  message   String
+  status    String   @default("NEW") // NEW | RESOLVED
+  createdAt DateTime @default(now())
+}
