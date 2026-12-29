@@ -195,3 +195,13 @@
 .btn-lg:is(:lang(ml), :lang(ta), :lang(hi)) {
   min-height: 3rem;
 }
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}

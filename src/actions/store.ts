@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { PAYMENT_METHODS, shippingFor } from "@/lib/config";
 import { db } from "@/lib/db";
 import { fieldErrors, formValues, type ActionState } from "@/lib/form";
+import { cancelAndRestock, recordStock } from "@/lib/stock";
 import { parseImages } from "@/lib/utils";
 
 // ---------- Checkout ----------
@@ -80,7 +81,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
       const subtotal = lines.reduce((sum, l) => sum + l.product.price * l.quantity, 0);
       const shippingFee = shippingFor(subtotal);
 
-      return tx.order.create({
+      const created = await tx.order.create({
         data: {
           userId: user.id,
           paymentMethod,
@@ -100,6 +101,12 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
           },
         },
       });
+      await recordStock(
+        tx,
+        lines.map(({ product, quantity }) => ({ productId: product.id, productName: product.name, change: -quantity })),
+        { reason: "ONLINE_ORDER", orderId: created.id, createdByName: user.name },
+      );
+      return created;
     });
 
     if (!user.phone) await db.user.update({ where: { id: user.id }, data: { phone: address.phone } });
@@ -132,12 +139,7 @@ export async function cancelOrder(orderId: number): Promise<ActionState> {
   if (!order) return { error: t("validation.orderNotFound") };
   if (order.status !== "PENDING") return { error: t("validation.cannotCancel") };
 
-  await db.$transaction([
-    db.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } }),
-    ...order.items
-      .filter((i) => i.productId)
-      .map((i) => db.product.update({ where: { id: i.productId! }, data: { stock: { increment: i.quantity } } })),
-  ]);
+  await db.$transaction((tx) => cancelAndRestock(tx, order, user.name));
   revalidatePath("/account", "layout");
   revalidatePath("/admin", "layout");
   return { ok: true, message: t("validation.orderCancelled") };

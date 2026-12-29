@@ -28,6 +28,8 @@ export default async function NewProductPage() {
           price: "",
           comparePrice: "",
           stock: 1,
+          hsnCode: "",
+          gstRate: 18,
           images: [],
           modelUrl: null,
           featured: false,

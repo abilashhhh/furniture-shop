@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Armchair, ExternalLink, Inbox, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, Receipt, Users, X } from "lucide-react";
+import { Armchair, ExternalLink, Inbox, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, Receipt, ReceiptIndianRupee, Users, X } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ export function AdminSidebar({ user, counts }: Props) {
 
   const links = [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+    { href: "/admin/billing", label: "Billing", icon: ReceiptIndianRupee },
     { href: "/admin/orders", label: "Orders", icon: Receipt, badge: counts.pendingOrders },
     { href: "/admin/products", label: "Products", icon: Armchair },
     { href: "/admin/categories", label: "Categories", icon: Layers },
@@ -85,7 +86,7 @@ export function AdminSidebar({ user, counts }: Props) {
   return (
     <>
       {/* Mobile top bar */}
-      <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-white/90 px-4 backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-30 flex print:hidden h-14 items-center justify-between border-b border-line bg-white/90 px-4 backdrop-blur lg:hidden">
         <button className="icon-btn -ml-2" onClick={() => setOpen(true)} aria-label="Open admin menu">
           <Menu className="size-5" />
         </button>
@@ -94,7 +95,7 @@ export function AdminSidebar({ user, counts }: Props) {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-white lg:flex">
+      <aside className="sticky top-0 hidden print:!hidden h-dvh flex-col border-r border-line bg-white lg:flex">
         <div className="flex h-16 items-center gap-2 px-5">
           <Logo href="/admin" />
           <span className="ml-auto rounded-full bg-sand px-2 py-0.5 text-[10px] font-semibold tracking-wider text-muted uppercase">

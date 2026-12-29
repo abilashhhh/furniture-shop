@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, MessagesSquare } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
+import { StockHistory } from "@/components/admin/stock-history";
 import { ProductForm } from "@/components/admin/product-form";
 import { db } from "@/lib/db";
 import { parseImages } from "@/lib/utils";
@@ -10,11 +11,17 @@ export const metadata = { title: "Edit product" };
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [product, categories, sold, commentCount] = await Promise.all([
+  const [product, categories, sold, commentCount, movements] = await Promise.all([
     db.product.findUnique({ where: { id: Number(id) || 0 } }),
     db.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     db.orderItem.aggregate({ where: { productId: Number(id) || 0, order: { status: { not: "CANCELLED" } } }, _sum: { quantity: true } }),
     db.productComment.count({ where: { productId: Number(id) || 0 } }),
+    db.stockMovement.findMany({
+      where: { productId: Number(id) || 0 },
+      orderBy: { id: "desc" },
+      take: 20,
+      include: { invoice: { select: { id: true, number: true } } },
+    }),
   ]);
   if (!product) notFound();
 
@@ -25,7 +32,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
       </Link>
       <PageHeader
         title={product.name}
-        description={`${sold._sum.quantity ?? 0} sold all-time`}
+        description={`${sold._sum.quantity ?? 0} sold online all-time`}
         actions={
           <>
             <Link href={`/admin/comments?view=all&product=${product.id}`} className="btn btn-outline btn-sm">
@@ -52,12 +59,15 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           price: product.price,
           comparePrice: product.comparePrice ?? "",
           stock: product.stock,
+          hsnCode: product.hsnCode ?? "",
+          gstRate: product.gstRate,
           images: parseImages(product.images),
           modelUrl: product.modelUrl,
           featured: product.featured,
           active: product.active,
         }}
       />
+      <StockHistory movements={movements} />
     </>
   );
 }

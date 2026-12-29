@@ -12,6 +12,8 @@ npm run setup        # creates prisma/dev.db and loads demo data
 npm run dev          # http://localhost:3000
 ```
 
+After pulling an update that changes `prisma/schema.prisma`, run `npm run db:push`. It adds the new tables and keeps your data.
+
 ### Demo accounts
 
 | Role     | Email                  | Password      |
@@ -36,12 +38,26 @@ Change the admin password before going live. Sign in, open **My account → Chan
 
 **Admin (`/admin`)**
 - Dashboard: revenue, orders, customers, low stock, a 14-day revenue chart and the order pipeline
+- Billing: GST invoices for showroom sales (see [Billing](#billing))
 - Orders: filter by status, search, see each order's details, move it Pending → Confirmed → Out for delivery → Delivered, or cancel it (cancelling puts the stock back)
 - Products: create, edit, hide, feature and delete products, with image upload and reordering. Each product can also have an optional 3D model (`.glb`).
 - Comments: reply to customer questions (Needs reply, Replied and Hidden tabs), edit replies, hide comments from the store, or delete them. The sidebar shows how many are waiting.
 - Categories: create, edit and delete categories, each with a cover image
 - Customers: see what each customer has spent and grant or revoke admin access
 - Enquiries: read messages from the contact form, reply and mark them resolved
+
+## Billing
+
+Showroom sales are billed at **Admin → Billing**. The shop is assumed to have a regular GST registration, and prices include GST.
+
+- **Settings first:** enter the legal name, GSTIN and address in **Billing → Settings**, and set HSN codes for the products. To try it without the real GSTIN, use the made-up `32AAAAA0000A1ZB`, and don't give those bills to customers.
+- **New bill:** products or custom items, discount, delivery charge, customer, and one or more payments. CGST and SGST are used within the shop's state, and IGST for other states.
+- **Issued bills can't be edited or deleted.** Numbers run without gaps and restart each April. Credit notes for returns and mistakes aren't built yet.
+- **Print or PDF:** the print button opens the browser's print window, where **Save as PDF** makes the file.
+- **Payments** can be added later and voided if entered by mistake.
+- **Stock:** showroom sales, online orders, cancellations and staff changes are listed under **Stock history** on each product.
+- The arithmetic is in `src/lib/billing/gst.ts` and the bill rules in `src/lib/billing/invoices.ts`. `npm test` checks both against a temporary database.
+- `npm run db:reset` deletes everything, including bills. Never run it on the shop's real database.
 
 ## Languages
 
@@ -68,7 +84,7 @@ Change the admin password before going live. Sign in, open **My account → Chan
 
 ```
 prisma/            schema.prisma (data model), seed.ts (demo data)
-src/actions/       server actions: auth, store (checkout, wishlist, profile, enquiries), admin
+src/actions/       server actions: auth, store (checkout, wishlist, profile, enquiries), admin, billing
 src/app/(store)/   public storefront pages
 src/app/(auth)/    login and register
 src/app/admin/     admin panel

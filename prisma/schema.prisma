@@ -42,6 +42,8 @@ model Product {
   price        Int // whole rupees
   comparePrice Int?
   stock        Int            @default(0)
+  hsnCode      String? // GST classification, e.g. 9403. Blank until the shop sets it
+  gstRate      Int            @default(18) // percent, already included in price
   material     String
   finish       String?
   dimensions   String?
@@ -57,6 +59,8 @@ model Product {
   orderItems   OrderItem[]
   wishlistedBy WishlistItem[]
   comments     ProductComment[]
+  invoiceLines InvoiceLine[]
+  movements    StockMovement[]
 
   @@index([categoryId])
 }
@@ -135,4 +139,139 @@ model Enquiry {
   message   String
   status    String   @default("NEW") // NEW | RESOLVED
   createdAt DateTime @default(now())
+}
+
+// ---------- Billing ----------
+// All billing amounts are in paise, because a tax split needs more than whole rupees.
+
+// The shop's details as printed on bills. There is only ever one row, with id 1.
+model BusinessSettings {
+  id            Int      @id @default(1)
+  legalName     String
+  gstin         String
+  stateCode     String // first two digits of the GSTIN
+  address       String
+  phone         String?
+  email         String?
+  bankName      String?
+  bankAccount   String?
+  bankIfsc      String?
+  upiId         String?
+  invoicePrefix String   @default("MF")
+  terms         String?
+  updatedAt     DateTime @updatedAt
+}
+
+// People and businesses billed at the showroom. Separate from website logins (User).
+model BillingCustomer {
+  id        Int       @id @default(autoincrement())
+  name      String
+  phone     String?
+  gstin     String?
+  address   String?
+  stateCode String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  invoices  Invoice[]
+
+  @@index([phone])
+}
+
+// Last bill number used in each financial year. Increased in the same transaction that issues the bill.
+model InvoiceCounter {
+  financialYear String @id // e.g. 26-27
+  last          Int
+}
+
+// An issued bill. Amounts, buyer and lines are never edited; only payments and the e-way bill number change.
+model Invoice {
+  id               Int              @id @default(autoincrement())
+  requestId        String           @unique // made by the bill screen, so a repeated submit can't bill twice
+  number           String           @unique
+  financialYear    String
+  sequence         Int
+  issuedAt         DateTime         @default(now())
+  seller           String // JSON copy of BusinessSettings when the bill was issued
+  customerId       Int?
+  customer         BillingCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  buyerName        String?
+  buyerPhone       String?
+  buyerGstin       String?
+  buyerAddress     String?
+  buyerStateCode   String?
+  deliveryAddress  String? // only when different from the buyer's address
+  placeOfSupply    String // GST state code
+  interState       Boolean
+  discountPaise    Int
+  taxablePaise     Int
+  cgstPaise        Int
+  sgstPaise        Int
+  igstPaise        Int
+  roundOffPaise    Int
+  totalPaise       Int
+  paidPaise        Int              @default(0) // sum of payments that aren't voided
+  ewayBillNo       String?
+  notes            String?
+  createdById      Int
+  createdByName    String
+  lines            InvoiceLine[]
+  payments         InvoicePayment[]
+  movements        StockMovement[]
+
+  @@unique([financialYear, sequence])
+  @@index([issuedAt])
+}
+
+model InvoiceLine {
+  id            Int      @id @default(autoincrement())
+  invoiceId     Int
+  invoice       Invoice  @relation(fields: [invoiceId], references: [id])
+  productId     Int?
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  description   String
+  hsnCode       String
+  gstRate       Int
+  quantity      Int
+  unitPaise     Int // price each, including GST
+  discountPaise Int
+  taxablePaise  Int
+  cgstPaise     Int
+  sgstPaise     Int
+  igstPaise     Int
+  totalPaise    Int
+
+  @@index([invoiceId])
+}
+
+// Money received against a bill. Mistakes are voided, not deleted.
+model InvoicePayment {
+  id            Int       @id @default(autoincrement())
+  invoiceId     Int
+  invoice       Invoice   @relation(fields: [invoiceId], references: [id])
+  amountPaise   Int
+  mode          String // CASH | UPI | CARD | BANK
+  reference     String?
+  receivedAt    DateTime  @default(now())
+  createdByName String
+  voidedAt      DateTime?
+  voidedByName  String?
+
+  @@index([invoiceId])
+}
+
+// Every change to a product's stock, and why.
+model StockMovement {
+  id            Int      @id @default(autoincrement())
+  productId     Int?
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName   String
+  change        Int
+  reason        String // SHOWROOM_SALE | ONLINE_ORDER | ORDER_CANCELLED | CORRECTION
+  invoiceId     Int?
+  invoice       Invoice? @relation(fields: [invoiceId], references: [id])
+  orderId       Int?
+  createdByName String
+  createdAt     DateTime @default(now())
+
+  @@index([productId, createdAt])
 }

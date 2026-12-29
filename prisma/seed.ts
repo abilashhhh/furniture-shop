@@ -587,6 +587,7 @@ async function main() {
       await db.product.create({
         data: {
           ...rest,
+          hsnCode: category === "chairs" || category === "sofas" ? "9401" : "9403",
           slug: slugify(p.name),
           images: JSON.stringify(images),
           categoryId: categoryIds[category],

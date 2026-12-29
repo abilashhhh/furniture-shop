@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { GST_RATES, HSN_PATTERN } from "@/lib/billing/gst";
 import { ORDER_STATUSES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { fieldErrors, type ActionState } from "@/lib/form";
+import { cancelAndRestock, recordStock } from "@/lib/stock";
 import { parseImages, slugify } from "@/lib/utils";
 
 function refresh() {
@@ -45,6 +47,8 @@ const productSchema = z
       .optional()
       .transform((v) => (v === "" || v === undefined || v === 0 ? null : v)),
     stock: z.coerce.number().int("Use a whole number").min(0, "Stock can't be negative"),
+    hsnCode: optionalText(8).refine((v) => v === null || HSN_PATTERN.test(v), "Use 4, 6 or 8 digits"),
+    gstRate: z.coerce.number().refine((v) => (GST_RATES as readonly number[]).includes(v), "Choose a GST rate"),
     images: z
       .string()
       .transform((v) => parseImages(v))
@@ -64,7 +68,7 @@ const productSchema = z
   });
 
 export async function saveProduct(_: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = Number(formData.get("id")) || undefined;
   const parsed = productSchema.safeParse({
     ...Object.fromEntries(formData),
@@ -80,11 +84,14 @@ export async function saveProduct(_: ActionState, formData: FormData): Promise<A
   const slug = await uniqueSlug(requestedSlug || data.name, "product", id);
   const payload = { ...data, slug, images: JSON.stringify(images) };
 
-  if (id) {
-    await db.product.update({ where: { id }, data: payload });
-  } else {
-    await db.product.create({ data: payload });
-  }
+  await db.$transaction(async (tx) => {
+    const before = id ? await tx.product.findUniqueOrThrow({ where: { id }, select: { stock: true } }) : null;
+    const saved = id ? await tx.product.update({ where: { id }, data: payload }) : await tx.product.create({ data: payload });
+    await recordStock(tx, [{ productId: saved.id, productName: saved.name, change: saved.stock - (before?.stock ?? 0) }], {
+      reason: "CORRECTION",
+      createdByName: me.name,
+    });
+  });
   refresh();
   return { ok: true, message: id ? "Product updated" : "Product created" };
 }
@@ -147,7 +154,7 @@ export async function deleteCategory(id: number): Promise<ActionState> {
 // ---------- Orders ----------
 
 export async function updateOrderStatus(orderId: number, status: string): Promise<ActionState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   if (!ORDER_STATUSES.includes(status as (typeof ORDER_STATUSES)[number])) return { error: "Unknown status" };
 
   const order = await db.order.findUnique({ where: { id: orderId }, include: { items: true } });
@@ -156,14 +163,11 @@ export async function updateOrderStatus(orderId: number, status: string): Promis
   if (order.status === "CANCELLED") return { error: "Cancelled orders can't be reopened. Ask the customer to order again." };
 
   // Cancelling returns the items to stock
-  const restock =
-    status === "CANCELLED"
-      ? order.items
-          .filter((i) => i.productId)
-          .map((i) => db.product.update({ where: { id: i.productId! }, data: { stock: { increment: i.quantity } } }))
-      : [];
-
-  await db.$transaction([db.order.update({ where: { id: orderId }, data: { status } }), ...restock]);
+  if (status === "CANCELLED") {
+    await db.$transaction((tx) => cancelAndRestock(tx, order, me.name));
+  } else {
+    await db.order.update({ where: { id: orderId }, data: { status } });
+  }
   refresh();
   return { ok: true, message: `Order marked as ${status.toLowerCase()}` };
 }

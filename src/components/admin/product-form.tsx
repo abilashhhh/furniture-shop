@@ -7,6 +7,7 @@ import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { saveProduct } from "@/actions/admin";
 import { Field } from "@/components/ui/field";
+import { GST_RATES } from "@/lib/billing/gst";
 import { MATERIALS } from "@/lib/config";
 import { cn, slugify } from "@/lib/utils";
 import { MobileActionBar } from "@/components/mobile-action-bar";
@@ -25,6 +26,8 @@ export type ProductFormValues = {
   price: number | "";
   comparePrice: number | "";
   stock: number | "";
+  hsnCode: string;
+  gstRate: number;
   images: string[];
   modelUrl: string | null;
   featured: boolean;
@@ -189,6 +192,30 @@ export function ProductForm({
             hint="Optional. Shows the price as a sale."
           />
           <Field label="Units in stock" name="stock" type="number" min={0} inputMode="numeric" defaultValue={product.stock} error={e?.stock} />
+        </Section>
+
+        <Section title="GST">
+          <Field
+            label="HSN code"
+            name="hsnCode"
+            inputMode="numeric"
+            defaultValue={product.hsnCode}
+            error={e?.hsnCode}
+            hint="Usually 9401 for chairs and sofas, 9403 for other furniture. Check with your accountant."
+          />
+          <div>
+            <label className="label" htmlFor="gstRate">
+              GST rate
+            </label>
+            <select id="gstRate" name="gstRate" defaultValue={product.gstRate} className="input">
+              {GST_RATES.map((r) => (
+                <option key={r} value={r}>
+                  {r}%
+                </option>
+              ))}
+            </select>
+            <p className="mt-1.5 text-xs text-muted">Already included in the price above.</p>
+          </div>
         </Section>
 
         <div className="hidden gap-2 lg:sticky lg:top-6 lg:flex">
